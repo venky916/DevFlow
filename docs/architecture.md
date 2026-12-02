@@ -2,9 +2,9 @@
 
 How the parts fit together, in pictures.
 
-![DevFlow architecture: the browser, the web app on Vercel, the backend on AWS EC2 (Caddy, api, ws, workers and three Redis), and the services around it](images/architecture.png)
+![DevFlow architecture: the browser, the web app on Vercel, the backend on AWS EC2 (Caddy, api, ws, workers and three Redis), and the services around it, how a release reaches production through GitHub Actions, and how it is watched](images/architecture.png)
 
-The picture above is the whole system at a glance. The diagrams below are written in Mermaid, which GitHub draws by itself, and they show the same system step by step.
+The picture above is the whole system at a glance. At the bottom it also shows how a release reaches production (`docs/CICD.md`) and how the system is watched (`docs/MONITORING.md`). The diagrams below are written in Mermaid, which GitHub draws by itself, and they show the same system step by step.
 
 ## 1. The system
 

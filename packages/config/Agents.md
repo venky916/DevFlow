@@ -14,7 +14,7 @@ This package has no scripts of its own. Every other package runs `lint`, `check-
 - `eslint/base.js`: lint rules for every backend app and package.
 - `eslint/next.js`: `base.js` plus the Next.js and React rules, for `apps/web`.
 - `eslint/react.js`: `base.js` plus the React rules, for `packages/ui`.
-- `tsconfig/base.json`: strict TypeScript settings for backend code.
+- `tsconfig/base.json`: strict TypeScript settings for backend code. It turns declaration output on, so an app that publishes no types should turn it off in its own tsconfig (`apps/api` does).
 - `tsconfig/nextjs.json`: for `apps/web`.
 - `tsconfig/react-library.json`: for `packages/ui`.
 

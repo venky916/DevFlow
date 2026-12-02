@@ -43,6 +43,7 @@ route ─▶ authenticate ─▶ permission middleware ─▶ controller ─▶ 
 - **Side effects after a save are best effort.** Publishing an event, or announcing a change, is wrapped so a Redis failure does not turn a saved change into a 500.
 - **Logging:** `logger` only, never `console`. Never log tokens, emails or request bodies. Every request logs one `request completed` line with `durationMs`, and `/health` is skipped.
 - **Files:** the browser uploads straight to storage (`POST /upload/presigned-url`). The API validates the request and signs the link.
+- `tsconfig.json` turns declaration output off (`"declaration": false`). The API is an app and publishes no types. Do not turn it back on: on a clean install, exporting a router fails with `TS2742` (a type from an indirect package cannot be named). A laptop's old `node_modules` hides this, and CI shows it.
 
 ## Env variables it reads
 

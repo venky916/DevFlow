@@ -2,7 +2,7 @@
 
 A project-management tool for software teams: workspaces, projects, sprints, a kanban board, issues with sub-issues, comments with mentions, file attachments, notifications, and live collaboration (pointers, who is on the page, typing hints). A pnpm and Turborepo monorepo.
 
-This file is the map. Each app and package has its own `AGENTS.md` with the rules for that folder. The pictures are in `docs/ARCHITECTURE.md`, and the release steps are in `DEPLOY.md`.
+This file is the map. Each app and package has its own `AGENTS.md` with the rules for that folder. The pictures are in `docs/ARCHITECTURE.md`, the release steps are in `DEPLOY.md`, and the CI/CD pipeline is in `docs/CICD.md`.
 
 ## Repo map
 
@@ -21,6 +21,9 @@ This file is the map. Each app and package has its own `AGENTS.md` with the rule
 | `packages/storage` | Signed upload and download links for files (Cloudflare R2) | `packages/storage/AGENTS.md` |
 | `packages/config` | Shared ESLint, Prettier and TypeScript settings (dev only) | `packages/config/AGENTS.md` |
 | `docker/`, `docker-compose*.yml`, `Caddyfile` | How the backend is built and run | `DEPLOY.md` |
+| `.github/workflows/ci-cd.yml` | The CI/CD pipeline: checks on every branch, build and deploy from `main` | `docs/CICD.md` |
+| `scripts/` | `deploy.sh` (runs on the server), `host-metrics.sh` (cron on the server), `check-prod-env.mjs` (checks the production env files) | `docs/CICD.md`, `docs/MONITORING.md` |
+| `docs/` | Architecture, monitoring, runbook and CI/CD documents | |
 
 ## Who uses whom
 
@@ -54,8 +57,9 @@ Apps never import from each other. They share code only through packages, and th
 | Realtime and jobs | `ws`, Redis pub/sub, BullMQ |
 | Services | Firebase Auth, Gmail (nodemailer) |
 | Tooling | pnpm workspaces, Turborepo, TypeScript 5.9, ESLint 9, Prettier |
-| Delivery | Docker and Compose, Caddy, Docker Hub, GitHub, Vercel, AWS EC2, DuckDNS |
-| Planned | Better Stack, Sentry, Axiom, Vitest, GitHub Actions |
+| Delivery | Docker and Compose, Caddy, Docker Hub, GitHub Actions (CI/CD), Vercel, AWS EC2, DuckDNS |
+| Monitoring | Better Stack (uptime, heartbeat, status page), Sentry (errors), Axiom (logs and server numbers) |
+| Planned | Vitest (unit tests) |
 
 ## Patterns used, and where to see them
 
@@ -74,7 +78,7 @@ Apps never import from each other. They share code only through packages, and th
 | Escape by default: user text is escaped before it goes into an email | `apps/workers/src/emails/html.ts` |
 | Structured logs: one JSON line per event, with the service name | `packages/backend-common/src/logger.ts` |
 | Config from env files, never from code, and images carry no secrets | `.env.example` in each app |
-| Releases by image tag, with a rollback copy | `DEPLOY.md` |
+| Releases by image tag (the commit hash), deployed through a key that can run one script, with a health check and an automatic rollback | `docs/CICD.md`, `scripts/deploy.sh` |
 
 ## API at a glance
 
@@ -107,7 +111,7 @@ docker compose -f docker-compose.dev.yml up -d       api, ws, workers and Redis
 docker compose -f docker-compose.dev.yml logs -f --tail 20 api ws workers
 pnpm --filter web dev                                the web app on http://localhost:3000
 
-# checks (the same ones CI will run)
+# checks (the same ones CI runs on every push)
 pnpm -r run lint
 pnpm -r run check-types
 pnpm -r run format:check
@@ -123,7 +127,7 @@ pnpm --filter @devflow/db exec prisma migrate dev --name <what_changed>     deve
 pnpm --filter @devflow/db exec prisma migrate deploy                         production only
 ```
 
-**Release:** build and push the images, then pull and start them on the server. Steps, the rollback and the safety copy are in `DEPLOY.md`.
+**Release:** merge to `main`. GitHub Actions checks the code, builds the three images, and, after an approval click, deploys them to the server with a health check and an automatic rollback. Run a database migration **before** merging. The pipeline is in `docs/CICD.md`, and the manual steps and the troubleshooting guide are in `DEPLOY.md`.
 
 ## Environments
 
@@ -152,6 +156,9 @@ Every app has a `.env.example` that lists the variable names. The real `.env` fi
 - Never commit a `.env` file, a `.pem` key or a token. Never put a secret under a `NEXT_PUBLIC_` name.
 - Never use `console.*` in the backend. Use the logger, and never log tokens, emails or request bodies.
 - Never run `docker image prune -a` on the server. It would delete the rollback copy.
+- Never merge to `main` a change that needs a database migration before that migration has run on production. The pipeline does not run migrations.
+- Never put the deploy key or the Docker Hub token in the repo. The workflow reads them from GitHub secrets. After changing `scripts/deploy.sh`, copy it to the server with `scp`: the deploy key cannot update it.
+- Keep the key `"on":` quoted in `.github/workflows/ci-cd.yml`, and never paste a workflow from a chat window: YAML depends on indentation.
 - Never put a Sentry DSN, an Axiom token or the heartbeat URL in git. In development, `SENTRY_DSN`, `NEXT_PUBLIC_SENTRY_DSN` and `HEARTBEAT_URL` stay empty (a laptop must not ping the production heartbeat or use the Sentry quota).
 - Never make an uptime check touch the database, and never send personal data to Sentry or Axiom.
 - Never skip the permission check in the API because the web already hides the button.
@@ -162,5 +169,6 @@ Every app has a `.env.example` that lists the variable names. The real `.env` fi
 
 - A new developer: this file, then `docs/ARCHITECTURE.md`, then the `AGENTS.md` of the app you will change.
 - Releasing, rolling back, changing an env value: `DEPLOY.md`.
+- The CI/CD pipeline, its secrets, and how a release is rolled back: `docs/CICD.md`.
 - What watches production, and what each alert means: `docs/MONITORING.md`. What to do when an alert arrives: `docs/RUNBOOK.md`.
 - Open items and known gaps: `LEDGER.md`.

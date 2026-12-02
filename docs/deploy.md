@@ -1,6 +1,6 @@
 # DevFlow: deployment runbook
 
-How DevFlow is deployed and how to operate it, written from the real deploy (November 2026). A CI/CD pipeline is designed in section 10, and it is not built yet.
+How DevFlow is deployed and how to operate it, written from the real deploy (November 2026). Since 22 November 2026, a push to `main` deploys the backend through a CI/CD pipeline (section 10 and `docs/CICD.md`). The manual steps in this file still work, and they are the fallback.
 
 Commands are labelled with where they run:
 
@@ -219,6 +219,8 @@ For the live features, use two windows (a normal and a private one) signed in as
 ## 4. Operating it
 
 ### 4.1 Release a new version
+
+> **Normal path:** merge to `main`. The pipeline builds the images, waits for your approval, deploys them with a health check, and rolls back by itself if needed (`docs/CICD.md`). The steps below are the **manual** way: use them if the pipeline is down, or to understand what it does. Run database migrations (section 4.5) before merging in either case.
 
 Check before you start:
 
@@ -441,7 +443,7 @@ Three checks, from the laptop. None of them prints a secret:
 
 - Confirm that `SERVICE_NAME` and the production `DATABASE_URL` are in the server's env files (section 4.9).
 - Monitoring is built (`docs/MONITORING.md`). Still open: test every alert, set the Sentry `production` environment on the alerts, upload source maps for the web, and fix the malformed-body error (500 instead of 400).
-- CI/CD and automated tests (designed in section 10).
+- CI/CD is built (`docs/CICD.md`). Still open: automated tests, and a test of the automatic rollback on the real server.
 - Decision on forgot-password: Firebase's own email (the API endpoint and email template are unused), or switch to the API's.
 - Deleting a single issue does not queue its attachment files for deletion. Deleting an attachment, a project or a workspace does.
 - Leftover cleanup: `console.*` calls in the backend and emojis in log messages.
@@ -449,7 +451,7 @@ Three checks, from the laptop. None of them prints a secret:
 
 ## 9. Known limitations and security notes
 
-- **SSH is open to the internet** and protected only by the key file. To be tightened with CI/CD.
+- **SSH is open to the internet** and protected by key-only login. The pipeline's own key can run only the deploy script (`docs/CICD.md`), but the personal key can still open a shell. Optional: `fail2ban`, or AWS Systems Manager so that no port is needed.
 - Credentials were rotated after they were exposed during development, and the old ones were deleted. Redis Cloud and Resend are no longer used.
 - Development and production use the same R2 buckets and the same Firebase project. This is acceptable for a demo.
 - Redis has no password and no published ports. It is reachable only inside the Docker network.
@@ -465,32 +467,12 @@ Three checks, from the laptop. None of them prints a secret:
 - The websocket has no origin check and only light rate limits.
 - The Firebase token travels in the websocket URL. It is short-lived, and the ws server never logs URLs.
 
-## 10. CI/CD (planned, not built yet)
+## 10. CI/CD
 
-**Goal:** a push to `main` checks the code, builds the images, releases them to the server and verifies the result, without typing the release steps by hand. The manual steps in section 4.1 are what the pipeline will automate, so they are the script.
+Built on 22 November 2026. The full description, with the secrets, the security choices, the rollback and the problems met, is in `docs/CICD.md`. In short:
 
-**Trigger:** every push to `main` runs all jobs. A pull request runs only the checks.
-
-| Job | Steps |
-|---|---|
-| **checks** | Check out the code. Set up Node 22 and pnpm 9.0.0. `pnpm install --frozen-lockfile`. Run lint, `check-types`, `format:check`, the tests, and `pnpm --filter web build`. |
-| **images** (after checks) | Log in to Docker Hub. Build the three images, tag each with the commit hash and with `latest`, and push them. GitHub's build machines are x86, like the server. |
-| **deploy** (after images) | SSH to the server. Write `TAG=<commit hash>` into `~/devflow/.env` (Compose reads it for the image tag). `docker compose pull`, then `docker compose up -d`. Wait until both `/health` addresses answer. If they do not, put the previous tag back and `up -d` again. |
-
-The web is built by Vercel when `main` changes, so no job deploys it.
-
-**Why the commit hash:** every release then has its own tag, so a rollback means choosing an older hash, and the rollback copy (`v1`) no longer has to be made by hand.
-
-**GitHub secrets needed:** `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN` (Read and Write), `SSH_HOST`, `SSH_USER`, and `SSH_PRIVATE_KEY` (a key made only for the pipeline, never the personal one).
-
-**SSH access.** GitHub's machines connect from changing addresses, so a rule that allows only your own IP would block a deploy. Choose one when building:
-
-1. Keep port 22 open with key-only login, and add `fail2ban` to block repeated failures.
-2. Use AWS Systems Manager, which needs no open port.
-3. Let the pipeline open port 22 for its own address for the length of the deploy.
-
-**Migrations:** manual for now (section 4.5), before the release. Later, an optional job that needs a manual approval and uses the production direct URL as a secret.
-
-**Tests to write first:** the issue permission rules and the parent status rule, the comment schema, `renderEmail` with a nasty title (the output must not contain a clickable link from user text), and the board move helper. A few per package is enough to start.
-
-**Done when:** a push to `main` with a small change reaches production by itself, a deliberately broken push stops at the checks, and a failed health check rolls back.
+- Every push to any branch runs the checks (formatting, lint, types, build).
+- A push to `main` also builds the three images on GitHub, tags them with the short commit hash, pushes them to Docker Hub, and, after an approval click, runs `~/devflow/deploy.sh` on the server over a restricted SSH key.
+- `deploy.sh` keeps a `rollback` copy, switches to the new release, waits until it is healthy, and rolls back by itself if it is not. It writes `TAG=<hash>` into `~/devflow/.env` after a good deploy.
+- Migrations and env files stay manual.
+- The web app is built by Vercel when `main` changes.
