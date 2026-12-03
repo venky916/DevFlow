@@ -191,4 +191,3 @@ Releases, rollbacks and the server setup are in `DEPLOY.md`.
 ## 9. To add later
 
 - A data-model diagram (an ER diagram of the tables), generated from `packages/db/prisma/schema.prisma`.
-- A polished diagram exported from a drawing tool, saved in `docs/images/`, for the top of the README.

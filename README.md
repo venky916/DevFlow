@@ -231,10 +231,11 @@ I used AI tools (Claude) as a pair programmer for code and documentation. I made
 
 I'm M. Venkatesh, a software engineer looking for SDE roles at product-based companies. DevFlow is the project where I practiced designing a full-stack system: permissions, live collaboration, background jobs and a real deployment.
 
+- Portfolio: [portfolio-venkatesh-vert.vercel.app](https://portfolio-venkatesh-vert.vercel.app/)
+- Resume: [Resume (PDF)](https://pub-91f60774fdfd4f8db590df7a6eaa0b85.r2.dev/public/Resume.pdf)
 - GitHub: [venky916](https://github.com/venky916)
 - LinkedIn: [Venkatesh Maliga](https://www.linkedin.com/in/Venkatesh-Maliga)
 - Email: venkateshsmsv1999@gmail.com
-<!-- TODO(add): portfolio and resume links -->
 
 ## License
 
